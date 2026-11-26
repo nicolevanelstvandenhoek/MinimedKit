@@ -37,183 +37,187 @@ struct MinimedPumpSettingsView: View {
 
     var body: some View {
         List {
-            Section {
-                headerImage
-                    .padding(.vertical)
-                HStack(alignment: .top) {
-                    deliveryStatus
-                    Spacer()
-                    reservoirStatus
-                }
-                .padding(.bottom, 5)
-            }
-
-            if let basalDeliveryState = viewModel.basalDeliveryState {
+            Group {
                 Section {
-                    HStack {
-                        Button(basalDeliveryState.buttonLabelText) {
-                            viewModel.suspendResumeButtonPressed(action: basalDeliveryState.shownAction)
-                        }.disabled(viewModel.suspendResumeButtonEnabled)
-                        if viewModel.suspendResumeButtonEnabled {
-                            Spacer()
-                            ProgressView()
-                        }
+                    headerImage
+                        .padding(.vertical)
+                    HStack(alignment: .top) {
+                        deliveryStatus
+                        Spacer()
+                        reservoirStatus
                     }
+                    .padding(.bottom, 5)
                 }
-            }
 
-            Section(header: HStack {
-                Text(LocalizedString("Devices", comment: "Header for devices section of RileyLinkSetupView"))
-                Spacer()
-                ProgressView()
-            }) {
-                ForEach(rileyLinkListDataSource.devices, id: \.peripheralIdentifier) { device in
-                    Toggle(isOn: rileyLinkListDataSource.autoconnectBinding(for: device)) {
+                if let basalDeliveryState = viewModel.basalDeliveryState {
+                    Section {
                         HStack {
-                            Text(device.name ?? "Unknown")
-                            Spacer()
-
-                            if rileyLinkListDataSource.autoconnectBinding(for: device).wrappedValue {
-                                if device.isConnected {
-                                    Text(formatRSSI(rssi:device.rssi)).foregroundColor(.secondary)
-                                } else {
-                                    Image(systemName: "wifi.exclamationmark")
-                                        .imageScale(.large)
-                                        .foregroundColor(guidanceColors.warning)
-                                }
+                            Button(basalDeliveryState.buttonLabelText) {
+                                viewModel.suspendResumeButtonPressed(action: basalDeliveryState.shownAction)
+                            }.disabled(viewModel.suspendResumeButtonEnabled)
+                            if viewModel.suspendResumeButtonEnabled {
+                                Spacer()
+                                ProgressView()
                             }
                         }
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            handleRileyLinkSelection(device)
+                    }
+                }
+
+                Section(header: HStack {
+                    Text(LocalizedString("Devices", comment: "Header for devices section of RileyLinkSetupView"))
+                    Spacer()
+                    ProgressView()
+                }) {
+                    ForEach(rileyLinkListDataSource.devices, id: \.peripheralIdentifier) { device in
+                        Toggle(isOn: rileyLinkListDataSource.autoconnectBinding(for: device)) {
+                            HStack {
+                                Text(device.name ?? "Unknown")
+                                Spacer()
+
+                                if rileyLinkListDataSource.autoconnectBinding(for: device).wrappedValue {
+                                    if device.isConnected {
+                                        Text(formatRSSI(rssi:device.rssi)).foregroundColor(.secondary)
+                                    } else {
+                                        Image(systemName: "wifi.exclamationmark")
+                                            .imageScale(.large)
+                                            .foregroundColor(guidanceColors.warning)
+                                    }
+                                }
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                handleRileyLinkSelection(device)
+                            }
                         }
                     }
                 }
-            }
-            .onAppear {
-                rileyLinkListDataSource.isScanningEnabled = true
-            }
-            .onDisappear {
-                rileyLinkListDataSource.isScanningEnabled = false
-            }
+                .onAppear {
+                    rileyLinkListDataSource.isScanningEnabled = true
+                }
+                .onDisappear {
+                    rileyLinkListDataSource.isScanningEnabled = false
+                }
 
-            Section(header: Text(LocalizedString("Status", comment: "The title of the status section in MinimedPumpManager settings"))) {
-                if let timeSinceLastCannulaFill = viewModel.timeSinceLastSetChange {
-                    HStack {
-                        Text(LocalizedString("Cannula Age", comment: "Text for time since last medtronic pump set change event"))
-                        Spacer()
-                        Text(timeSinceLastCannulaFill)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                if let timeSinceLastRewind = viewModel.timeSinceLastRewind {
-                    HStack {
-                        Text(LocalizedString("Insulin Age", comment: "Text for time since last medtronic pump rewind event"))
-                        Spacer()
-                        Text(timeSinceLastRewind)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                HStack {
-                    Text(LocalizedString("Pump Battery Remaining", comment: "Text for medtronic pump battery percent remaining"))
-                    Spacer()
-                    if let chargeRemaining = viewModel.pumpManager.status.pumpBatteryChargeRemaining {
-                        Text(String("\(Int(round(chargeRemaining * 100)))%"))
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text(String(LocalizedString("unknown", comment: "Text to indicate battery percentage is unknown")))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                HStack {
-                    Text(LocalizedString("Pump Time", comment: "The title of the command to change pump time zone"))
-                    Spacer()
-                    if viewModel.isClockOffset {
-                        Image(systemName: "clock.fill")
-                            .foregroundColor(guidanceColors.warning)
-                    }
-                    TimeView(timeZone: viewModel.pumpManager.status.timeZone)
-                        .foregroundColor( viewModel.isClockOffset ? guidanceColors.warning : .secondary)
-                }
-                if viewModel.synchronizingTime {
-                    HStack {
-                        Text(LocalizedString("Adjusting Pump Time...", comment: "Text indicating ongoing pump time synchronization"))
-                            .foregroundColor(.secondary)
-                        Spacer()
-                        ActivityIndicator(isAnimating: .constant(true), style: .medium)
-                    }
-                } else if self.viewModel.pumpManager.status.timeZone != TimeZone.currentFixed {
-                    Button(action: {
-                        showSyncTimeOptions = true
-                    }) {
-                        Text(LocalizedString("Sync to Current Time", comment: "The title of the command to change pump time zone"))
-                    }
-                    .actionSheet(isPresented: $showSyncTimeOptions) {
-                        syncPumpTimeActionSheet
-                    }
-                }
-            }
-
-            Section(header: Text(LocalizedString("Configuration", comment: "The title of the configuration section in MinimedPumpManager settings")))
-            {
-                NavigationLink(destination: InsulinTypeSetting(initialValue: viewModel.pumpManager.state.insulinType, supportedInsulinTypes: supportedInsulinTypes, allowUnsetInsulinType: false, didChange: viewModel.didChangeInsulinType)) {
-                    HStack {
-                        Text(LocalizedString("Insulin Type", comment: "Text for confidence reminders navigation link")).foregroundColor(Color.primary)
-                        if let currentTitle = viewModel.pumpManager.state.insulinType?.brandName {
+                Section(header: Text(LocalizedString("Status", comment: "The title of the status section in MinimedPumpManager settings"))) {
+                    if let timeSinceLastCannulaFill = viewModel.timeSinceLastSetChange {
+                        HStack {
+                            Text(LocalizedString("Cannula Age", comment: "Text for time since last medtronic pump set change event"))
                             Spacer()
-                            Text(currentTitle)
+                            Text(timeSinceLastCannulaFill)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if let timeSinceLastRewind = viewModel.timeSinceLastRewind {
+                        HStack {
+                            Text(LocalizedString("Insulin Age", comment: "Text for time since last medtronic pump rewind event"))
+                            Spacer()
+                            Text(timeSinceLastRewind)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack {
+                        Text(LocalizedString("Pump Battery Remaining", comment: "Text for medtronic pump battery percent remaining"))
+                        Spacer()
+                        if let chargeRemaining = viewModel.pumpManager.status.pumpBatteryChargeRemaining {
+                            Text(String("\(Int(round(chargeRemaining * 100)))%"))
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text(String(LocalizedString("unknown", comment: "Text to indicate battery percentage is unknown")))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack {
+                        Text(LocalizedString("Pump Time", comment: "The title of the command to change pump time zone"))
+                        Spacer()
+                        if viewModel.isClockOffset {
+                            Image(systemName: "clock.fill")
+                                .foregroundColor(guidanceColors.warning)
+                        }
+                        TimeView(timeZone: viewModel.pumpManager.status.timeZone)
+                            .foregroundColor( viewModel.isClockOffset ? guidanceColors.warning : .secondary)
+                    }
+                    if viewModel.synchronizingTime {
+                        HStack {
+                            Text(LocalizedString("Adjusting Pump Time...", comment: "Text indicating ongoing pump time synchronization"))
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            ActivityIndicator(isAnimating: .constant(true), style: .medium)
+                        }
+                    } else if self.viewModel.pumpManager.status.timeZone != TimeZone.currentFixed {
+                        Button(action: {
+                            showSyncTimeOptions = true
+                        }) {
+                            Text(LocalizedString("Sync to Current Time", comment: "The title of the command to change pump time zone"))
+                        }
+                        .actionSheet(isPresented: $showSyncTimeOptions) {
+                            syncPumpTimeActionSheet
+                        }
+                    }
+                }
+
+                Section(header: Text(LocalizedString("Configuration", comment: "The title of the configuration section in MinimedPumpManager settings")))
+                {
+                    NavigationLink(destination: InsulinTypeSetting(initialValue: viewModel.pumpManager.state.insulinType, supportedInsulinTypes: supportedInsulinTypes, allowUnsetInsulinType: false, didChange: viewModel.didChangeInsulinType)) {
+                        HStack {
+                            Text(LocalizedString("Insulin Type", comment: "Text for confidence reminders navigation link")).foregroundColor(Color.primary)
+                            if let currentTitle = viewModel.pumpManager.state.insulinType?.brandName {
+                                Spacer()
+                                Text(currentTitle)
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    NavigationLink(destination: BatteryTypeSelectionView(batteryType: $viewModel.batteryChemistryType)) {
+                        HStack {
+                            Text(LocalizedString("Pump Battery Type", comment: "Text for medtronic pump battery type")).foregroundColor(Color.primary)
+                            Spacer()
+                            Text(viewModel.batteryChemistryType.description)
                                 .foregroundColor(.secondary)
                         }
                     }
-                }
-                NavigationLink(destination: BatteryTypeSelectionView(batteryType: $viewModel.batteryChemistryType)) {
-                    HStack {
-                        Text(LocalizedString("Pump Battery Type", comment: "Text for medtronic pump battery type")).foregroundColor(Color.primary)
-                        Spacer()
-                        Text(viewModel.batteryChemistryType.description)
-                            .foregroundColor(.secondary)
-                    }
-                }
 
-                NavigationLink(destination: DataSourceSelectionView(batteryType: $viewModel.preferredDataSource)) {
-                    HStack {
-                        Text(LocalizedString("Preferred Data Source", comment: "Text for medtronic pump preferred data source")).foregroundColor(Color.primary)
-                        Spacer()
-                        Text(viewModel.preferredDataSource.description)
-                            .foregroundColor(.secondary)
-                    }
-                }
-
-                if viewModel.pumpManager.state.pumpModel.hasMySentry {
-                    NavigationLink(destination: UseMySentrySelectionView(mySentryConfig: $viewModel.mySentryConfig)) {
+                    NavigationLink(destination: DataSourceSelectionView(batteryType: $viewModel.preferredDataSource)) {
                         HStack {
-                            Text(LocalizedString("Use MySentry", comment: "Text for medtronic pump to use MySentry")).foregroundColor(Color.primary)
+                            Text(LocalizedString("Preferred Data Source", comment: "Text for medtronic pump preferred data source")).foregroundColor(Color.primary)
                             Spacer()
-                            Text((viewModel.mySentryConfig == .useMySentry ?
-                                  LocalizedString("Yes", comment: "Value string for MySentry config when MySentry is being used") :
-                                    LocalizedString("No", comment: "Value string for MySentry config when MySentry is not being used"))
-                            )
-                            .foregroundColor(.secondary)
+                            Text(viewModel.preferredDataSource.description)
+                                .foregroundColor(.secondary)
+                        }
+                    }
+
+                    if viewModel.pumpManager.state.pumpModel.hasMySentry {
+                        NavigationLink(destination: UseMySentrySelectionView(mySentryConfig: $viewModel.mySentryConfig)) {
+                            HStack {
+                                Text(LocalizedString("Use MySentry", comment: "Text for medtronic pump to use MySentry")).foregroundColor(Color.primary)
+                                Spacer()
+                                Text((viewModel.mySentryConfig == .useMySentry ?
+                                      LocalizedString("Yes", comment: "Value string for MySentry config when MySentry is being used") :
+                                        LocalizedString("No", comment: "Value string for MySentry config when MySentry is not being used"))
+                                )
+                                .foregroundColor(.secondary)
+                            }
                         }
                     }
                 }
-            }
 
-            Section(header: Text(LocalizedString("Details", comment: "The title of the details section in MinimedPumpManager settings")))
-            {
-                LabeledValueView(label: LocalizedString("Pump ID", comment: "The title text for the pump ID config value"),
-                                 value: viewModel.pumpManager.state.pumpID)
-                LabeledValueView(label: LocalizedString("Firmware Version", comment: "The title of the cell showing the pump firmware version"),
-                                 value: String(describing: viewModel.pumpManager.state.pumpFirmwareVersion))
-                LabeledValueView(label: LocalizedString("Region", comment: "The title of the cell showing the pump region"),
-                                 value: String(describing: viewModel.pumpManager.state.pumpRegion))
-            }
+                Section(header: Text(LocalizedString("Details", comment: "The title of the details section in MinimedPumpManager settings")))
+                {
+                    LabeledValueView(label: LocalizedString("Pump ID", comment: "The title text for the pump ID config value"),
+                                     value: viewModel.pumpManager.state.pumpID)
+                    LabeledValueView(label: LocalizedString("Firmware Version", comment: "The title of the cell showing the pump firmware version"),
+                                     value: String(describing: viewModel.pumpManager.state.pumpFirmwareVersion))
+                    LabeledValueView(label: LocalizedString("Region", comment: "The title of the cell showing the pump region"),
+                                     value: String(describing: viewModel.pumpManager.state.pumpRegion))
+                }
 
-            Section() {
-                deletePumpButton
-            }
+                Section() {
+                    deletePumpButton
+                }
 
+            }
+            .elaraRows()
         }
+        .elaraListBackground()
         .alert(item: $viewModel.activeAlert, content: { alert in
             switch alert {
             case .suspendError(let error):

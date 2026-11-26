@@ -17,18 +17,22 @@ struct BatteryTypeSelectionView: View {
     var body: some View {
         VStack {
             List {
-                Section {
-                    Text(LocalizedString("Choose the type of battery you are using in your pump for better alerting about low battery conditions.", comment: "Instructions on selecting battery chemistry type"))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.vertical, 10)
-                }
-                Picker("Battery Chemistry", selection: $batteryType) {
-                    ForEach(BatteryChemistryType.allCases, id: \.self) { batteryType in
-                        Text(batteryType.description)
+                Group {
+                    Section {
+                        Text(LocalizedString("Choose the type of battery you are using in your pump for better alerting about low battery conditions.", comment: "Instructions on selecting battery chemistry type"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.vertical, 10)
                     }
+                    Picker("Battery Chemistry", selection: $batteryType) {
+                        ForEach(BatteryChemistryType.allCases, id: \.self) { batteryType in
+                            Text(batteryType.description)
+                        }
+                    }
+                    .pickerStyle(.inline)
                 }
-                .pickerStyle(.inline)
+                .elaraRows()
             }
+            .elaraListBackground()
         }
         .insetGroupedListStyle()
         .navigationTitle(LocalizedString("Pump Battery Type", comment: "navigation title for pump battery type selection"))
